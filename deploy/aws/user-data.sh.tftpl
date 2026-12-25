@@ -1,0 +1,41 @@
+#!/bin/bash
+# First boot: install Docker, fetch the app and start it. Log: /var/log/cloud-init-output.log
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+for attempt in 1 2 3 4 5; do
+  apt-get update && apt-get install -y docker.io docker-compose-v2 unzip && break
+  sleep 15
+done
+snap install aws-cli --classic
+
+mkdir -p /opt/open-map
+cd /opt/open-map
+/snap/bin/aws s3 cp "s3://${bucket}/${key}" /tmp/bundle.zip --region "${region}"
+unzip -o /tmp/bundle.zip
+cd infra
+
+cat > .env <<'EOF'
+PUBLIC_URL=${public_url}
+BIND=0.0.0.0
+COMPOSE_FILE=docker-compose.yml:compose.aws.yml
+EOF
+
+# Send every container's output to CloudWatch.
+{
+  echo "services:"
+  for service in maps web valhalla-proxy vroom; do
+    cat <<EOF
+  $service:
+    logging:
+      driver: awslogs
+      options: { awslogs-region: "${region}", awslogs-group: "${log_group}", tag: "$service/{{.ID}}" }
+EOF
+  done
+} > compose.aws.yml
+
+systemctl enable --now docker
+for attempt in 1 2 3 4 5; do
+  docker compose up -d && break
+  sleep 30
+done
