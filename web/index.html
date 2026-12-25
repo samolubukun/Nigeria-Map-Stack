@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nigeria Map</title>
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="map"></main>
+
+  <div id="panel">
+    <div id="top">
+      <div id="browse">
+        <div class="searchbar">
+          <div class="field">
+            <input id="search" type="search" placeholder="Search Nigeria" autocomplete="off" enterkeyhint="search" aria-label="Search">
+            <ul class="suggestions" hidden></ul>
+          </div>
+          <button id="go-directions" class="round primary" aria-label="Directions" title="Directions">
+            <svg viewBox="0 0 24 24"><path d="M12 2 22 12 12 22 2 12Zm2 5.5V10H9a1 1 0 0 0-1 1v4h2v-3h4v2.5l3.5-3.500Z"/></svg>
+          </button>
+        </div>
+        <div id="chips">
+          <button data-category="amenity.fuel">Fuel</button>
+          <button data-category="amenity.restaurant">Food</button>
+          <button data-category="amenity.atm">ATMs</button>
+          <button data-category="amenity.hospital">Hospitals</button>
+          <button data-category="amenity.pharmacy">Pharmacies</button>
+          <button data-category="tourism.hotel">Hotels</button>
+        </div>
+      </div>
+
+      <div id="directions" class="card" hidden>
+        <div class="bar">
+          <button id="back" class="round" aria-label="Close directions" title="Close">←</button>
+          <div class="modes" role="group" aria-label="Travel mode">
+            <button data-mode="auto" aria-pressed="true">Car</button>
+            <button data-mode="motorcycle" aria-pressed="false">Bike</button>
+            <button data-mode="bicycle" aria-pressed="false">Cycle</button>
+            <button data-mode="pedestrian" aria-pressed="false">Walk</button>
+          </div>
+        </div>
+        <div class="trip">
+          <div class="fields">
+            <div class="field from">
+              <input id="from" type="search" placeholder="Choose start, or tap the map" autocomplete="off" aria-label="From">
+              <ul class="suggestions" hidden></ul>
+            </div>
+            <ol id="stops" hidden></ol>
+            <div class="field" hidden>
+              <input id="stop" type="search" placeholder="Add a stop, or tap the map" autocomplete="off" aria-label="Add a stop">
+              <ul class="suggestions" hidden></ul>
+            </div>
+            <div class="field to">
+              <input id="to" type="search" placeholder="Choose destination, or tap the map" autocomplete="off" aria-label="To">
+              <ul class="suggestions" hidden></ul>
+            </div>
+          </div>
+          <button id="swap" class="round" aria-label="Swap start and destination" title="Swap">⇅</button>
+        </div>
+        <button id="add-stop" class="link">+ Add stop</button>
+      </div>
+    </div>
+
+    <section id="sheet" hidden>
+      <button id="handle" aria-label="Expand or collapse"></button>
+      <div id="content" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <div id="nav" hidden>
+    <div id="nav-top" aria-live="polite">
+      <b id="nav-arrow"></b>
+      <div><strong id="nav-distance"></strong><span id="nav-text"></span></div>
+    </div>
+    <button id="nav-recentre" hidden>◎ Re-centre</button>
+    <div id="nav-bottom">
+      <div><strong id="nav-remaining"></strong><small id="nav-arrival"></small></div>
+      <button id="nav-mute">Mute</button>
+      <button id="nav-exit">Exit</button>
+    </div>
+  </div>
+
+  <div id="toast" role="status" hidden></div>
+  <script src="vendor/maplibre-gl.js"></script>
+  <script src="app.js"></script>
+  <script src="navigate.js"></script>
+</body>
+</html>
