@@ -1,0 +1,16 @@
+# Settings and secrets
+.env
+.env.*
+
+# Logs can contain request coordinates, which may be people's locations
+*.log
+
+__pycache__/
+
+# Terraform: state holds resource details and must not be committed
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+.build/
