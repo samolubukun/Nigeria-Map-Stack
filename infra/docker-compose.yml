@@ -1,0 +1,39 @@
+name: open-map
+
+services:
+  maps:
+    image: ghcr.io/roma8ok/getmapstack/nigeria@sha256:4304ca51026ff774365f2ba9d0937fe51996a6a58b1e186bbbfab767d0d5bcce  # OSM data built 2026-10-05
+    environment:
+      # Public address of the tiles, written into the map style for API callers.
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080/martin}
+    # Raised routing limits; regenerate with valhalla/make_config.py after an image change.
+    volumes: ["./valhalla/valhalla.json:/data/valhalla.json:ro"]
+    # Direct engine access for local checks only.
+    ports: ["127.0.0.1:4326:4326"]
+    restart: unless-stopped
+
+  web:
+    image: nginx:alpine
+    volumes:
+      - ./nginx/web.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../web:/usr/share/nginx/html:ro
+    # Loopback by default: nothing here has authentication. Set BIND=0.0.0.0 to reach it from a phone.
+    ports: ["${BIND:-127.0.0.1}:8080:80"]
+    depends_on: [maps, vroom]
+    restart: unless-stopped
+
+  valhalla-proxy:
+    image: nginx:alpine
+    volumes: ["./nginx/valhalla.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [maps]
+    restart: unless-stopped
+
+  vroom:
+    image: ghcr.io/vroom-project/vroom-docker@sha256:247d5683d6745c755d718a156d16b16aac80baccc276a003a68b986c13883b08  # v1.15.0
+    environment: { VROOM_ROUTER: valhalla }
+    volumes: ["./vroom:/conf"]
+    # Direct access for local checks only; callers use /optimize on the web port.
+    # 3001 by default, because 3000 is often taken by dev servers.
+    ports: ["127.0.0.1:${VROOM_PORT:-3001}:3000"]
+    depends_on: [valhalla-proxy]
+    restart: unless-stopped
