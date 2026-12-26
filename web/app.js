@@ -36,27 +36,57 @@ const geolocate = new maplibregl.GeolocateControl({
 map.addControl(geolocate, 'bottom-right');
 geolocate.on('error', () => toast(locationProblem()));
 
-// 3D: tilt the map and raise the buildings.
+// 3D buildings, 3D terrain (AWS Terrarium, no key), and satellite toggle.
 let threeD = false;
-const button3d = document.createElement('button');
-button3d.type = 'button';
-button3d.textContent = '3D';
-button3d.setAttribute('aria-pressed', 'false');
-button3d.addEventListener('click', async () => {
+let terrainOn = false;
+let satelliteOn = false;
+
+function makeMapToggle(label, title, onToggle) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = label;
+  btn.title = title;
+  btn.setAttribute('aria-pressed', 'false');
+  btn.style.width = 'auto';
+  btn.style.padding = '0 6px';
+  btn.style.fontSize = '11px';
+  btn.addEventListener('click', () => onToggle(btn));
+  return btn;
+}
+
+const button3d = makeMapToggle('3D', 'Toggle 3D buildings', async (btn) => {
   await ready;
   threeD = !threeD;
-  button3d.textContent = threeD ? '2D' : '3D';
-  button3d.setAttribute('aria-pressed', String(threeD));
+  btn.textContent = threeD ? '2D' : '3D';
+  btn.setAttribute('aria-pressed', String(threeD));
   map.setLayoutProperty('buildings-3d', 'visibility', threeD ? 'visible' : 'none');
   // Buildings only exist in the tiles from close up.
-  map.easeTo({ pitch: threeD ? 55 : 0, bearing: threeD ? map.getBearing() : 0,
+  map.easeTo({ pitch: threeD ? 55 : (terrainOn ? 50 : 0), bearing: threeD ? map.getBearing() : 0,
     zoom: threeD ? Math.max(map.getZoom(), 15.5) : map.getZoom(), duration: 800 });
 });
+
+const buttonTerrain = makeMapToggle('Terr', 'Toggle 3D terrain & hillshade (AWS Terrarium)', async (btn) => {
+  await ready;
+  terrainOn = !terrainOn;
+  btn.setAttribute('aria-pressed', String(terrainOn));
+  map.setTerrain(terrainOn ? { source: 'terrain-dem', exaggeration: 1.4 } : null);
+  map.setLayoutProperty('terrain-hillshade', 'visibility', terrainOn ? 'visible' : 'none');
+  if (terrainOn && map.getPitch() < 20) map.easeTo({ pitch: 50, duration: 700 });
+  if (!terrainOn && !threeD && map.getPitch() > 0) map.easeTo({ pitch: 0, duration: 700 });
+});
+
+const buttonSat = makeMapToggle('Sat', 'Toggle satellite imagery', async (btn) => {
+  await ready;
+  satelliteOn = !satelliteOn;
+  btn.setAttribute('aria-pressed', String(satelliteOn));
+  map.setLayoutProperty('satellite-layer', 'visibility', satelliteOn ? 'visible' : 'none');
+});
+
 map.addControl({
   onAdd() {
     const box = document.createElement('div');
     box.className = 'maplibregl-ctrl maplibregl-ctrl-group';
-    box.append(button3d);
+    box.append(button3d, buttonTerrain, buttonSat);
     return box;
   },
   onRemove() {},
@@ -73,6 +103,34 @@ ready.then(() => {
   const round = { 'line-cap': 'round', 'line-join': 'round' };
   // Under the labels, so street names stay readable.
   const firstLabel = map.getStyle().layers.find((layer) => layer.type === 'symbol')?.id;
+
+  // Free, no-key AWS Open Data Terrarium elevation tiles for 3D terrain & hillshade.
+  // Use a separate source for hillshade to avoid MapLibre's shared raster-dem warning.
+  const terrariumSource = {
+    type: 'raster-dem',
+    tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+    encoding: 'terrarium',
+    tileSize: 256,
+    maxzoom: 15,
+    attribution: 'Terrain © Mapzen / AWS Open Data',
+  };
+  map.addSource('terrain-dem', terrariumSource);
+  map.addSource('terrain-hillshade-dem', terrariumSource);
+  map.addLayer({ id: 'terrain-hillshade', type: 'hillshade', source: 'terrain-hillshade-dem',
+    layout: { visibility: 'none' },
+    paint: { 'hillshade-exaggeration': 0.55 } }, firstLabel);
+
+  // Satellite imagery toggle (placed under street/place labels so names stay readable).
+  map.addSource('satellite-imagery', {
+    type: 'raster',
+    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+    tileSize: 256,
+    maxzoom: 19,
+    attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+  });
+  map.addLayer({ id: 'satellite-layer', type: 'raster', source: 'satellite-imagery',
+    layout: { visibility: 'none' } }, firstLabel);
+
   map.addLayer({ id: 'buildings-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building',
     minzoom: 14, layout: { visibility: 'none' },
     paint: { 'fill-extrusion-color': '#d9d0c9', 'fill-extrusion-opacity': 0.85,
@@ -351,6 +409,40 @@ $('add-stop').addEventListener('click', () => {
   $('stop').focus();
 });
 
+// Offline Plus Code helper + GRID3/geoBoundaries admin lookup.
+function formatPlusCode(point) {
+  return window.PlusCode ? window.PlusCode.encode(point.lat, point.lon, 10) : '';
+}
+
+function makePlusCodeButton(point) {
+  const code = formatPlusCode(point);
+  if (!code) return null;
+  const btn = el('button', `⊕ ${code} · Copy`, async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast(`Copied Plus Code: ${code}`);
+    } catch {
+      toast(`Plus Code: ${code}`);
+    }
+  });
+  btn.className = 'code-pill';
+  btn.title = 'Copy offline Plus Code for this location';
+  return btn;
+}
+
+function attachAdminBadge(container, point) {
+  const params = new URLSearchParams({ lat: point.lat.toFixed(5), lon: point.lon.toFixed(5) });
+  getJson(`/geo/reverse?${params}`).then((data) => {
+    const a = data?.admin || {};
+    const parts = [a.ward, a.lga, a.state].filter(Boolean);
+    if (!parts.length || !container.isConnected) return;
+    const badge = el('span', parts.join(' · '));
+    badge.className = 'admin-pill';
+    badge.title = 'Administrative area (GRID3 / geoBoundaries)';
+    container.append(badge);
+  }).catch(() => {});
+}
+
 // Place card
 function showPlace(place) {
   const { point, title, detail } = place;
@@ -370,8 +462,12 @@ function showPlace(place) {
       el('button', 'Reachable in 30 min', () => reach(place)));
     buttons[0].className = 'primary';
   }
-  show(el('h2', title), el('p', detail), group('div', 'actions', ...buttons),
+  const metaRow = group('div', 'meta-row');
+  const plusBtn = makePlusCodeButton(point);
+  if (plusBtn) metaRow.append(plusBtn);
+  show(el('h2', title), el('p', detail), metaRow, group('div', 'actions', ...buttons),
     el('p', `${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}`));
+  attachAdminBadge(metaRow, point);
 }
 
 map.on('click', async (event) => {
