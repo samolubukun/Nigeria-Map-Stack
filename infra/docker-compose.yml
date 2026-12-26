@@ -19,7 +19,13 @@ services:
       - ../web:/usr/share/nginx/html:ro
     # Loopback by default: nothing here has authentication. Set BIND=0.0.0.0 to reach it from a phone.
     ports: ["${BIND:-127.0.0.1}:8080:80"]
-    depends_on: [maps, vroom]
+    depends_on: [maps, vroom, geo-api]
+    restart: unless-stopped
+
+  geo-api:
+    build: ./geo-api
+    volumes: ["geo-data:/data"]
+    depends_on: [maps]
     restart: unless-stopped
 
   valhalla-proxy:
@@ -37,3 +43,6 @@ services:
     ports: ["127.0.0.1:${VROOM_PORT:-3001}:3000"]
     depends_on: [valhalla-proxy]
     restart: unless-stopped
+
+volumes:
+  geo-data:
