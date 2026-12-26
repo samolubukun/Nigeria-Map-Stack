@@ -42,6 +42,14 @@ adds what you would otherwise build around it:
 |---|---|
 | ![Directions](docs/images/directions-abuja.jpg) | ![Reachable area](docs/images/reachable-ibadan.jpg) |
 
+| Place card with Plus Code & GRID3 ward, Yaba | Satellite view (`Sat`) |
+|---|---|
+| ![Place card with Plus Code and GRID3 ward](docs/images/place-card-yaba-grid3.png) | ![Satellite imagery toggle](docs/images/satellite-view.png) |
+
+| 3D terrain (`Terr`), Shere Hills, Jos Plateau | Motorcycle directions |
+|---|---|
+| ![3D terrain in Jos Plateau](docs/images/terrain-jos-plateau.png) | ![Motorcycle directions](docs/images/directions-bike-clean.png) |
+
 ![The map tilting into 3D in Abuja](docs/images/3d-tilt.gif)
 
 *3D buildings, Abuja. Detail depends on what OpenStreetMap holds for an area.*
@@ -60,7 +68,10 @@ Navigation and "your location" in these images use simulated positions, not a re
 - Car, motorcycle, bicycle and walking directions, with alternative routes
 - Multiple stops in the best order, and multi-vehicle planning through the API
 - Live turn-by-turn navigation with voice and rerouting (not yet tried on a real road)
-- Reachable areas, 3D buildings, desktop and phone layouts
+- Reachable areas, 3D buildings, **3D terrain (`Terr`)**, **satellite view (`Sat`)**, desktop and phone layouts
+- **Offline Plus Codes** copy pill on every place card (zero API keys)
+- **GRID3 Operational Wards v4.0** (`Ward · LGA · State`) lookup on every place card & API call
+- **Zero-config `/geo` sidecar** (DuckDB): auto-downloads Nigeria States, LGAs, GRID3 Wards (9,335), and Overture Maps Places (176,488) into the `geo-data` Docker volume on first boot
 
 ## Architecture
 
@@ -179,6 +190,10 @@ All paths are on one address, `http://localhost:8080` by default.
 | `/photon/reverse?lat=&lon=` | GET | Address at a point | [Photon](https://github.com/komoot/photon/blob/master/docs/api-v1.md) |
 | `/optimize` | POST | Order stops across vehicles | [VROOM](https://github.com/VROOM-Project/vroom/blob/master/docs/API.md) |
 | `/martin/style/bright` | GET | Map style | [Martin](https://maplibre.org/martin/) |
+| `/geo/health` | GET | Loaded dataset counts (wards, LGAs, states, Overture places) | |
+| `/geo/reverse?lat=&lon=` | GET | Plus Code + GRID3 `State / LGA / Ward` + nearest OSM place | |
+| `/geo/search?q=&limit=` | GET | Merged Photon (OSM) + Overture Maps Places search | |
+| `/geo/enrich-batch` | POST | Bulk tag up to 500 points with Plus Code + `State / LGA / Ward` | |
 | `/healthz` | GET | Map server health (not VROOM) | |
 
 **Coordinate order differs.** Valhalla takes named `lat` and `lon`. VROOM and Photon's
